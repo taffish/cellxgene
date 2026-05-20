@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_VERSION="1.3.0"
+HOST="${CELLXGENE_HOST:-0.0.0.0}"
+PORT="${CELLXGENE_PORT:-5005}"
+HOST_PORT="${CELLXGENE_HOST_PORT:-${PORT}}"
+LOG_FILE="${CELLXGENE_LOG_FILE:-/tmp/cellxgene-launch.log}"
+STARTUP_TIMEOUT="${CELLXGENE_STARTUP_TIMEOUT:-600}"
+DATASET=""
+EXTRA_ARGS=()
+
+print_help() {
+  cat <<'EOF'
+Usage: cellxgene-service --dataset DATA.h5ad [OPTIONS] [-- LAUNCH-OPTIONS...]
+
+Start CELLxGENE as a browser-accessible service.
+
+Required:
+  --dataset FILE       AnnData h5ad dataset to open
+
+Options:
+  --port PORT          Container listen port (default: 5005)
+  --host-port PORT     Host port shown in the printed URL (default: same as --port)
+  --host HOST          Container bind address (default: 0.0.0.0)
+  --log-file FILE      Internal launch log path
+  --startup-timeout N  Seconds to wait for the web service (default: 600)
+  --version            Show helper and upstream CELLxGENE versions
+  -h, --help           Show this help
+
+Examples:
+  cellxgene-service --dataset sample.h5ad
+  cellxgene-service --dataset sample.h5ad -- --disable-diffexp
+
+The container listens on the port selected by --port. Map it to the host with
+Docker or Podman run args, for example:
+  -p 127.0.0.1:5005:5005
+EOF
+}
+
+print_version() {
+  echo "cellxgene-service ${APP_VERSION}"
+  /opt/cellxgene/bin/cellxgene --version
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --dataset)
+      if [ "$#" -lt 2 ]; then
+        echo "cellxgene-service: --dataset requires a value" >&2
+        exit 2
+      fi
+      DATASET="$2"
+      shift 2
+      ;;
+    --dataset=*)
+      DATASET="${1#*=}"
+      shift
+      ;;
+    --port)
+      if [ "$#" -lt 2 ]; then
+        echo "cellxgene-service: --port requires a value" >&2
+        exit 2
+      fi
+      PORT="$2"
+      shift 2
+      ;;
+    --port=*)
+      PORT="${1#*=}"
+      shift
+      ;;
+    --host-port)
+      if [ "$#" -lt 2 ]; then
+        echo "cellxgene-service: --host-port requires a value" >&2
+        exit 2
+      fi
+      HOST_PORT="$2"
+      shift 2
+      ;;
+    --host-port=*)
+      HOST_PORT="${1#*=}"
+      shift
+      ;;
+    --host)
+      if [ "$#" -lt 2 ]; then
+        echo "cellxgene-service: --host requires a value" >&2
+        exit 2
+      fi
+      HOST="$2"
+      shift 2
+      ;;
+    --host=*)
+      HOST="${1#*=}"
+      shift
+      ;;
+    --log-file)
+      if [ "$#" -lt 2 ]; then
+        echo "cellxgene-service: --log-file requires a value" >&2
+        exit 2
+      fi
+      LOG_FILE="$2"
+      shift 2
+      ;;
+    --log-file=*)
+      LOG_FILE="${1#*=}"
+      shift
+      ;;
+    --startup-timeout)
+      if [ "$#" -lt 2 ]; then
+        echo "cellxgene-service: --startup-timeout requires a value" >&2
+        exit 2
+      fi
+      STARTUP_TIMEOUT="$2"
+      shift 2
+      ;;
+    --startup-timeout=*)
+      STARTUP_TIMEOUT="${1#*=}"
+      shift
+      ;;
+    --version)
+      print_version
+      exit 0
+      ;;
+    -h|--help)
+      print_help
+      exit 0
+      ;;
+    server|start|launch)
+      shift
+      ;;
+    --)
+      shift
+      EXTRA_ARGS+=("$@")
+      break
+      ;;
+    *)
+      EXTRA_ARGS+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [ -z "${DATASET}" ]; then
+  echo "cellxgene-service: --dataset is required." >&2
+  echo "Run 'cellxgene-service --help' for usage." >&2
+  exit 2
+fi
+
+if [ ! -e "${DATASET}" ]; then
+  echo "cellxgene-service: dataset not found: ${DATASET}" >&2
+  exit 2
+fi
+
+mkdir -p "$(dirname "${LOG_FILE}")"
+
+echo "CELLxGENE is starting. Loading the dataset may take a while."
+
+/opt/cellxgene/bin/cellxgene launch \
+  --host "${HOST}" \
+  --port "${PORT}" \
+  "${EXTRA_ARGS[@]}" \
+  "${DATASET}" >"${LOG_FILE}" 2>&1 &
+service_pid="$!"
+
+cleanup() {
+  status="$?"
+  if [ -n "${service_pid:-}" ] && kill -0 "${service_pid}" 2>/dev/null; then
+    kill "${service_pid}" 2>/dev/null || true
+    wait "${service_pid}" 2>/dev/null || true
+  fi
+  exit "${status}"
+}
+
+trap cleanup INT TERM EXIT
+
+i=0
+ready=0
+while [ "${i}" -lt "${STARTUP_TIMEOUT}" ]; do
+  if ! kill -0 "${service_pid}" 2>/dev/null; then
+    set +e
+    wait "${service_pid}"
+    service_status="$?"
+    set -e
+    echo "cellxgene-service: CELLxGENE exited during startup. Last log lines:" >&2
+    tail -n 80 "${LOG_FILE}" >&2 || true
+    exit "${service_status}"
+  fi
+
+  if curl -fs "http://127.0.0.1:${PORT}/" >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+
+  i=$((i + 1))
+  sleep 1
+done
+
+if [ "${ready}" -ne 1 ]; then
+  echo "cellxgene-service: CELLxGENE was not ready after ${STARTUP_TIMEOUT} seconds. Last log lines:" >&2
+  tail -n 80 "${LOG_FILE}" >&2 || true
+  exit 1
+fi
+
+cat <<EOF
+
+CELLxGENE is ready.
+
+Open this URL after mapping the container port to the host:
+  http://127.0.0.1:${HOST_PORT}/
+
+If this is running on a remote server over SSH, tunnel the port first:
+  ssh -L ${HOST_PORT}:127.0.0.1:${HOST_PORT} user@server
+
+Then open the same URL in your local browser.
+
+Press Ctrl-C to stop the CELLxGENE session.
+EOF
+
+set +e
+wait "${service_pid}"
+service_status="$?"
+set -e
+
+if [ "${service_status}" -ne 0 ]; then
+  echo "cellxgene-service: CELLxGENE exited with status ${service_status}. Last log lines:" >&2
+  tail -n 80 "${LOG_FILE}" >&2 || true
+fi
+
+exit "${service_status}"
