@@ -1,36 +1,41 @@
-# taf-cellxgene
+# CELLxGENE
 
-TAFFISH wrapper for [CELLxGENE](https://cellxgene.cziscience.com/), a
-browser-based viewer for interactive exploration and annotation of single-cell
-AnnData `h5ad` datasets.
+CELLxGENE displays single-cell AnnData embeddings in a browser for exploration and annotation.
 
-This repository packages upstream `cellxgene` 1.3.0 from PyPI with manually
-pinned `prepare` dependencies, so the image includes the web server,
-AnnData/Scanpy stack, preprocessing helpers, S3 support, and GCS filesystem
-support.
+> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
+
+**TAFFISH Tool** · `cellxgene` · `1.3.0-r1` · [Upstream](https://cellxgene.cziscience.com/) · [TAFFISH Hub](https://taffish.github.io/en/apps/cellxgene/1.3.0-r1/)
+
+**[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Web Interface](#web-interface) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
 ## Installation
 
-Install from the public TAFFISH Hub index:
+New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
+
+Container platforms: `linux/amd64`, `linux/arm64`.
 
 ```sh
 taf update
-taf install cellxgene
-```
-
-Install the exact release:
-
-```sh
 taf install cellxgene 1.3.0-r1
 ```
 
-For local testing before the app is published to the public index:
+## Quick Start
+
+Run Docker from the directory containing `sample.h5ad`. The file needs a two-dimensional layout such as `obsm["X_umap"]`. Use a trusted host with port `5005` free.
 
 ```sh
-taf install --from .
+(
+  export TAFFISH_CONTAINER_BACKEND=docker
+  export TAFFISH_DOCKER_RUN_ARGS="-p 127.0.0.1:5005:5005 -v \"$PWD:/work\""
+  taf-cellxgene-v1.3.0-r1 --dataset /work/sample.h5ad
+)
 ```
 
+Wait for the helper to print [the local viewer URL](http://127.0.0.1:5005/), then open it to see the cell layout.
+
 ## Usage
+
+Use `--dataset` to open a prepared H5AD file or `cellxgene prepare` to compute a layout.
 
 Show TAFFISH app help:
 
@@ -104,66 +109,7 @@ The default `taf-cellxgene --dataset ...` service helper exists to print the
 host-facing URL, hide routine server logs, and cleanly stop the long-running
 session on Ctrl-C. It does not replace the upstream `cellxgene` command.
 
-## Package
-
-```text
-name: cellxgene
-command: taf-cellxgene
-version: 1.3.0-r1
-kind: tool
-image: ghcr.io/taffish/cellxgene:1.3.0-r1
-upstream: CELLxGENE v1.3.0
-native platforms: linux/amd64, linux/arm64
-```
-
-## Container
-
-The container image is built from `docker/Dockerfile`. It starts from
-`python:3.11-slim-bookworm`, creates an isolated Python environment under
-`/opt/cellxgene`, and installs:
-
-```text
-cellxgene == 1.3.0
-anndata == 0.10.9
-louvain
-pandas == 2.3.3
-python-igraph
-scanpy == 1.9.8
-setuptools == 80.9.0
-umap-learn == 0.5.7
-gcsfs
-curl
-```
-
-The image exposes:
-
-```text
-cellxgene          upstream CELLxGENE CLI
-cellxgene-service  TAFFISH-friendly service helper
-python             Python runtime with AnnData, Scanpy, S3, and GCS support
-```
-
-The upstream `prepare` workflow is included because upstream documents it as
-the optional path for preparing datasets before interactive exploration. The
-dependencies are installed manually instead of using `cellxgene[prepare]`
-directly because the upstream extra currently pulls `umap-learn 0.4.6`, which
-is not compatible with the packaged NumPy/Numba runtime on all supported
-platforms. `umap-learn 0.5.7` keeps the UMAP path working, and
-`setuptools==80.9.0` keeps the legacy `pkg_resources` import used by `louvain`
-available.
-
-CELLxGENE 1.3.0 pins NumPy 2, while the compatible `prepare` stack still uses a
-few NumPy 1.x aliases. The image includes a narrow `sitecustomize.py` shim that
-restores `np.float_` as `np.float64` so Scanpy imports and prepare helpers work
-under the pinned NumPy 2 runtime. Pandas is kept on the 2.x series because the
-tested AnnData 0.10 writer path is not yet compatible with Pandas 3 string
-arrays.
-
-The `<taf-app:...>` entry embeds `--init` for Docker and Podman so the
-long-running service receives signals and cleans up child processes more
-reliably.
-
-## Data And Annotations
+### Data And Annotations
 
 Mount the directory containing input files into the container and pass the
 container path to `--dataset`. Use a persistent mounted directory for annotations
@@ -254,7 +200,7 @@ response as the only clue.
 Large datasets may need upstream `prepare` options, backed mode, or
 site-specific memory limits.
 
-## Security And Ports
+### Security And Ports
 
 The documented examples bind the host port to `127.0.0.1`, not all network
 interfaces. This is the safest default for local work and SSH tunneling.
@@ -264,7 +210,131 @@ does not add authentication or TLS. For shared access, HTTPS, authentication,
 or external network exposure, put those controls outside the container with a
 site-level reverse proxy or access policy.
 
-## Boundaries
+### TAFFISH help
+
+```sh
+taf-cellxgene-v1.3.0-r1 --help
+```
+
+See [this release on TAFFISH Hub](https://taffish.github.io/en/apps/cellxgene/1.3.0-r1/) for the original help and, where available, structured guides, parameters and command previews.
+
+## Web Interface
+
+If all points are black, choose a cell category or gene to color them. Save annotations on a persistent mount and press Ctrl-C in the terminal to stop.
+
+## Inputs and Outputs
+
+The viewer reads an AnnData `.h5ad` file at the path visible inside the container. Store annotations and prepared datasets in a persistent mounted directory so they survive the session.
+
+## Technical Details
+
+Release: [v1.3.0-r1](https://github.com/taffish/cellxgene/tree/v1.3.0-r1) · [Package manifest](https://github.com/taffish/cellxgene/blob/027ec7b26aed30ffe54f995e9d40806a29e0414c/taffish.toml) · Image: `ghcr.io/taffish/cellxgene:1.3.0-r1`
+
+<details>
+<summary>Package overview</summary>
+
+TAFFISH wrapper for [CELLxGENE](https://cellxgene.cziscience.com/), a
+browser-based viewer for interactive exploration and annotation of single-cell
+AnnData `h5ad` datasets.
+
+This repository packages upstream `cellxgene` 1.3.0 from PyPI with manually
+pinned `prepare` dependencies, so the image includes the web server,
+AnnData/Scanpy stack, preprocessing helpers, S3 support, and GCS filesystem
+support.
+
+</details>
+
+<details>
+<summary>Installation notes and alternatives</summary>
+
+Install from the public TAFFISH Hub index:
+
+```sh
+taf update
+taf install cellxgene
+```
+
+Install the exact release:
+
+```sh
+taf install cellxgene 1.3.0-r1
+```
+
+To test a local source checkout instead:
+
+```sh
+taf install --from .
+```
+
+</details>
+
+<details>
+<summary>Package</summary>
+
+```text
+name: cellxgene
+command: taf-cellxgene
+version: 1.3.0-r1
+kind: tool
+image: ghcr.io/taffish/cellxgene:1.3.0-r1
+upstream: CELLxGENE v1.3.0
+native platforms: linux/amd64, linux/arm64
+```
+
+</details>
+
+<details>
+<summary>Container</summary>
+
+The container image is built from `docker/Dockerfile`. It starts from
+`python:3.11-slim-bookworm`, creates an isolated Python environment under
+`/opt/cellxgene`, and installs:
+
+```text
+cellxgene == 1.3.0
+anndata == 0.10.9
+louvain
+pandas == 2.3.3
+python-igraph
+scanpy == 1.9.8
+setuptools == 80.9.0
+umap-learn == 0.5.7
+gcsfs
+curl
+```
+
+The image exposes:
+
+```text
+cellxgene          upstream CELLxGENE CLI
+cellxgene-service  TAFFISH-friendly service helper
+python             Python runtime with AnnData, Scanpy, S3, and GCS support
+```
+
+The upstream `prepare` workflow is included because upstream documents it as
+the optional path for preparing datasets before interactive exploration. The
+dependencies are installed manually instead of using `cellxgene[prepare]`
+directly because the upstream extra currently pulls `umap-learn 0.4.6`, which
+is not compatible with the packaged NumPy/Numba runtime on all supported
+platforms. `umap-learn 0.5.7` keeps the UMAP path working, and
+`setuptools==80.9.0` keeps the legacy `pkg_resources` import used by `louvain`
+available.
+
+CELLxGENE 1.3.0 pins NumPy 2, while the compatible `prepare` stack still uses a
+few NumPy 1.x aliases. The image includes a narrow `sitecustomize.py` shim that
+restores `np.float_` as `np.float64` so Scanpy imports and prepare helpers work
+under the pinned NumPy 2 runtime. Pandas is kept on the 2.x series because the
+tested AnnData 0.10 writer path is not yet compatible with Pandas 3 string
+arrays.
+
+The `<taf-app:...>` entry embeds `--init` for Docker and Podman so the
+long-running service receives signals and cleans up child processes more
+reliably.
+
+</details>
+
+<details>
+<summary>Boundaries</summary>
 
 This app packages upstream CELLxGENE 1.3.0 as a portable local browser service.
 It does not mirror the public CZ CELLxGENE Census/CZ CELLxGENE Discover portal,
@@ -277,7 +347,10 @@ network policy remain site/user responsibilities.
 Apptainer support for browser services is site-dependent because port exposure
 and network policy vary across clusters.
 
-## Smoke
+</details>
+
+<details>
+<summary>Smoke</summary>
 
 The TAFFISH metadata declares Docker smoke checks that verify:
 
@@ -299,7 +372,15 @@ Each smoke command is self-contained because the public index runs every
 `[smoke].test` entry in a fresh temporary container. No smoke entry depends on
 files created by an earlier entry.
 
-## Upstream
+</details>
+
+## License and Citation
+
+TAFFISH packaging: `Apache-2.0`.
+
+Upstream license information: MIT.
+
+### Upstream
 
 ```text
 project: CELLxGENE
@@ -315,3 +396,7 @@ doi:      10.1101/2021.04.05.438318
 The repository wrapper files are licensed under Apache-2.0. Upstream CELLxGENE
 is distributed under the MIT license, and bundled third-party Python packages
 remain under their own upstream licenses.
+
+### Citing TAFFISH
+
+Han K et al. [TAFFISH: shell-native command-level reproducibility for bioinformatics](https://doi.org/10.1093/bioinformatics/btag825). *Bioinformatics*. 2026;42(12):btag825.
