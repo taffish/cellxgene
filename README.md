@@ -8,6 +8,10 @@ CELLxGENE displays single-cell AnnData embeddings in a browser for exploration a
 
 **[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Web Interface](#web-interface) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
+## What's Included
+
+**cellxgene 1.3.0** starts through `cellxgene-service`, which reports the browser URL after the service is ready. Select `cellxgene` directly after the launcher for the upstream CLI, including its `prepare` subcommand. The image uses **Python 3.11.15**. Supply your own data and make the service port reachable from your browser.
+
 ## Installation
 
 New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
