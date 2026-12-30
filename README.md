@@ -386,7 +386,7 @@ Upstream license information: MIT.
 project: CELLxGENE
 homepage: https://cellxgene.cziscience.com/
 source:   https://github.com/chanzuckerberg/cellxgene
-release:  https://github.com/chanzuckerberg/cellxgene/releases/tag/v1.3.0
+release:  https://github.com/chanzuckerberg/cellxgene/releases/tag/1.3.0
 package:  pypi://cellxgene==1.3.0 plus pinned prepare dependencies
 license:  MIT
 citation: Megill et al. 2021, cellxgene: a performant, scalable exploration platform for high dimensional sparse matrices
