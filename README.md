@@ -2,9 +2,14 @@
 
 CELLxGENE displays single-cell AnnData embeddings in a browser for exploration and annotation.
 
-> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
+CELLxGENE is developed by the [CELLxGENE project](https://cellxgene.cziscience.com/). [TAFFISH](https://taffish.com) maintains this package and its container images.
 
-**TAFFISH Tool** · `cellxgene` · `1.3.0-r1` · [Upstream](https://cellxgene.cziscience.com/) · [TAFFISH Hub](https://taffish.github.io/en/apps/cellxgene/1.3.0-r1/)
+> If you find TAFFISH useful in your research, please [cite our paper](https://doi.org/10.1093/bioinformatics/btag825).
+
+**TAFFISH Tool** · `cellxgene` · `1.3.0-r1`
+
+📖 **Usage guide** — Explore commands and parameters on [TAFFISH Hub](https://taffish.github.io/en/apps/cellxgene/1.3.0-r1/).\
+📦 **Container images** — Available on [Docker Hub](https://hub.docker.com/r/taffish/cellxgene) and [GHCR](https://github.com/taffish/cellxgene/pkgs/container/cellxgene).
 
 **[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Web Interface](#web-interface) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
